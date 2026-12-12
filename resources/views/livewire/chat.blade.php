@@ -10,6 +10,10 @@
         conv: @js($room['id']),
         endpoint: @js($endpoint),
         token: @js($token),
+        local: @js($local),
+        channel: @js($channel),
+        rev: @js($rev),
+        csrf: @js($csrf),
         me: @js($me),
         limit: @js($limit),
         messages: @js($messages),
@@ -28,8 +32,9 @@
             this.hasEarlier = this.messages.length > 0 && this.messages[0].seq > 1;
             this.$nextTick(() => this.bottom());
             this.markRead();
-            this.renew();
             const pusher = window.Echo && window.Echo.connector && window.Echo.connector.pusher;
+            if (this.local) return this.listenLocal(pusher);
+            this.renew();
             if (! pusher || ! pusher.user) return;
             this.pusher = pusher;
             const wire = $wire;
@@ -49,20 +54,52 @@
             this.onState = ({ current }) => { if (current === 'connected') this.catchUp() };
             pusher.connection.bind('state_change', this.onState);
         },
+        // Your own database (HIBIRA_CHAT_DRIVER=local): Hibira sends only
+        // hints such as {seq, rev} on private-chat.{id}; the page then loads
+        // what changed from your app's chat routes.
+        listenLocal(pusher) {
+            if (! pusher) return;
+            this.pusher = pusher;
+            this.sub = pusher.subscribe(this.channel);
+            const refresh = () => this.catchUp();
+            this.handlers = {
+                'message': refresh,
+                'message.updated': refresh,
+                'message.deleted': refresh,
+                'reaction': refresh,
+                'typing': (e) => { if (e && e.from) this.setTyping(e.from, true) },
+                'read': (e) => { if (e && e.user) this.reads[e.user] = Math.max(this.reads[e.user] || 0, e.seq || 0) },
+                'member.removed': (e) => { if (e && String(e.user) === String(this.me)) this.ended = true },
+                'pusher:subscription_succeeded': refresh,
+            };
+            Object.entries(this.handlers).forEach(([name, fn]) => this.sub.bind(name, fn));
+            this.onState = ({ current }) => { if (current === 'connected') this.catchUp() };
+            pusher.connection.bind('state_change', this.onState);
+        },
         destroy() {
             clearTimeout(this.renewTimer);
             if (! this.pusher) return;
+            if (this.local) {
+                Object.entries(this.handlers).forEach(([name, fn]) => this.sub.unbind(name, fn));
+                this.pusher.connection.unbind('state_change', this.onState);
+                return;
+            }
             Object.entries(this.handlers).forEach(([name, fn]) => this.pusher.user.unbind(name, fn));
             this.pusher.connection.unbind('state_change', this.onState);
         },
         renew() {
+            if (this.local) return;
             const wait = Math.max(60, this.token.expires_at - Math.floor(Date.now() / 1000) - 300) * 1000;
             this.renewTimer = setTimeout(() => $wire.token().then((t) => { this.token = t; this.renew() }, () => this.renew()), wait);
         },
         async api(method, path, body) {
+            const headers = this.local
+                ? { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': this.csrf }
+                : { Authorization: 'Bearer ' + this.token.token, 'Content-Type': 'application/json' };
             const res = await fetch(this.endpoint + path, {
                 method,
-                headers: { Authorization: 'Bearer ' + this.token.token, 'Content-Type': 'application/json' },
+                headers,
+                credentials: 'same-origin',
                 body: body ? JSON.stringify(body) : undefined,
             });
             if (res.status === 403 || res.status === 404) this.ended = true;
@@ -84,10 +121,26 @@
             this.markRead();
         },
         async catchUp() {
+            if (this.local) return this.syncLocal();
             try {
                 const r = await this.api('GET', '/messages?after=' + this.lastSeq + '&limit=200');
                 (r.messages || []).forEach((m) => this.add(m));
             } catch (e) {}
+        },
+        async syncLocal() {
+            if (this.syncing) { this.again = true; return }
+            this.syncing = true;
+            try {
+                for (let page = 0; page < 10; page++) {
+                    const r = await this.api('GET', '/messages?after=' + this.lastSeq + '&since_rev=' + this.rev + '&limit=100');
+                    (r.changes || []).forEach((m) => this.add(m, true));
+                    (r.messages || []).forEach((m) => { this.add(m); delete this.typing[m.sender] });
+                    this.rev = Math.max(this.rev, r.rev || 0);
+                    if (! r.has_more) break;
+                }
+            } catch (e) {}
+            this.syncing = false;
+            if (this.again) { this.again = false; this.syncLocal() }
         },
         async earlier() {
             const first = this.messages.length ? this.messages[0].seq : this.lastSeq + 1;
@@ -107,8 +160,9 @@
             if (! text || this.sending) return;
             this.sending = true; this.failed = false; this.draft = '';
             try {
-                this.add(await $wire.send(text));
-                this.api('POST', '/typing', { typing: false }).catch(() => {});
+                const id = this.local ? (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()) : null;
+                this.add(await $wire.send(text, id));
+                if (! this.local) this.api('POST', '/typing', { typing: false }).catch(() => {});
                 this.typedAt = 0;
             } catch (e) {
                 this.failed = true; this.draft = text;
@@ -171,7 +225,7 @@
     style="display:flex;flex-direction:column;height:{{ $height }};border:1px solid color-mix(in srgb, currentColor 15%, transparent);border-radius:.75rem;overflow:hidden;"
 >
     <div style="display:flex;align-items:center;gap:.5rem;padding:.625rem .875rem;border-bottom:1px solid color-mix(in srgb, currentColor 12%, transparent);font-weight:600;font-size:.9375rem;">
-        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $title ?? ($room['name'] ?? '') ?: $room['id'] }}</span>
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $title ?? ($room['name'] ?? $room['title'] ?? '') ?: $room['id'] }}</span>
         <span style="font-weight:400;font-size:.75rem;opacity:.65;">{{ trans_choice('hibira-livewire::chat.members', count($room['members'] ?? []), ['count' => count($room['members'] ?? [])]) }}</span>
     </div>
 

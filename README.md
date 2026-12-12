@@ -124,6 +124,36 @@ It needs pusher-js 7.1 or later on `window.Echo` (Echo's `pusher` or
 `reverb` broadcaster). Set `--hibira-chat-accent` to change the bubble
 colour.
 
+### Keep the messages in your own database
+
+With `hibira-io/laravel` 0.9 and `HIBIRA_CHAT_DRIVER=local`, the same
+component stores everything in your app's database instead of Hibira:
+
+```sh
+php artisan hibira:chat:install --driver=local && php artisan migrate
+```
+
+```php
+use Hibira\Laravel\Chat\Local\LocalChat;
+
+$chat = app(LocalChat::class);
+[$room] = $chat->create($chat->actor($teacher), 'group', $class->students->pluck('parent_id')->all(), ['title' => 'Grade 6 A']);
+```
+
+```blade
+<livewire:hibira-chat :conversation="$room['id']" />
+```
+
+- Messages are sent through the component into your database, in one
+  transaction with their hint. Hibira only sends the hint (`{"seq": 7,
+  "rev": 12}`) on `private-chat.{id}`; the page then loads what changed from
+  your app's `/api/chat` routes with the user's session.
+- Channel auth for `private-chat.{id}` is your app's `/broadcasting/auth`,
+  members only. Removing a member ends their access at once.
+- No Chat API plan or token is involved, and nothing falls back to Hibira's
+  storage. See the [hibira-io/laravel README](https://github.com/hibira-io/laravel#chat-in-your-own-database-customer-managed)
+  for the outbox, routes and settings.
+
 ## Connection light
 
 ```blade
@@ -168,6 +198,6 @@ composer test
 - `<x-hibira-whos-here />`：显示同一页面上其他已登录用户的头像，会即时更新；`room` 可以让不同页面共用一个房间。
 - `<livewire:hibira-batch-progress :batch="$id" />`：job batch 的进度条，不用 `wire:poll`。只有百分比整数、失败数或完成状态变化时才发消息，一万个 job 大约只发 100 条；完成后会发出 `hibira-batch-finished` 事件。
 - `<x-hibira-connection-status />`：显示即时连接状态的小圆点。
-- `<livewire:hibira-chat conversation="..." />`：基于 Hibira Chat API 的聊天室，消息会保存，有即时消息、正在输入和已读；只有对话成员能看到。用 `Hibira::chat()->syncMembers()` 建立对话和成员，消息经由你的应用发送，发送者名称由应用决定。需要 hibira-io/laravel 0.8 和 pusher-js 7.1 以上。
+- `<livewire:hibira-chat conversation="..." />`：基于 Hibira Chat API 的聊天室，消息会保存，有即时消息、正在输入和已读；只有对话成员能看到。用 `Hibira::chat()->syncMembers()` 建立对话和成员，消息经由你的应用发送，发送者名称由应用决定。需要 hibira-io/laravel 0.8 和 pusher-js 7.1 以上。设 `HIBIRA_CHAT_DRIVER=local`（hibira-io/laravel 0.9）后，消息改存你自己的数据库，Hibira 只送提示（seq/rev），不经过 Chat API。
 
 先装 `hibira-io/laravel`，运行 `php artisan hibira:install` 设置 Echo，batch 进度条需要 queue worker。文字支持 7 种语言。
