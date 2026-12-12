@@ -16,11 +16,11 @@
         ]))[this.state] || @js(__('hibira-livewire::status.offline')) },
     }"
     {{ $attributes->merge(['class' => 'hibira-connection-status']) }}
-    :title="text"
+    x-bind:title="text"
     role="status"
     style="display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;"
 >
-    <span :style="'width:.5rem;height:.5rem;border-radius:9999px;background:' + color" aria-hidden="true"></span>
+    <span x-bind:style="'width:.5rem;height:.5rem;border-radius:9999px;background:' + color" aria-hidden="true"></span>
     @if ($label)
         <span x-text="text"></span>
     @else

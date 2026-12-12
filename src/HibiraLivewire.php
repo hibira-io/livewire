@@ -65,6 +65,26 @@ class HibiraLivewire
         return substr($room, 0, 120);
     }
 
+    /** The user's Chat API ID: hibiraChatId() from the HasHibiraChat trait, or the auth identifier. */
+    public static function chatUserId(Authenticatable $user): string
+    {
+        return (string) (method_exists($user, 'hibiraChatId') ? $user->hibiraChatId() : $user->getAuthIdentifier());
+    }
+
+    /**
+     * The name a chat message is sent under: memberUsing()'s name when set,
+     * else hibiraChatName() from the HasHibiraChat trait, else the name
+     * who's-here shows.
+     */
+    public static function chatUserName(Authenticatable $user): string
+    {
+        if (static::$memberUsing === null && method_exists($user, 'hibiraChatName') && ($name = $user->hibiraChatName()) !== null && $name !== '') {
+            return (string) $name;
+        }
+
+        return (string) static::member($user)['name'];
+    }
+
     /** The batch channel's signature: only pages that rendered the progress bar know it. */
     public static function batchSignature(string $batchId): string
     {

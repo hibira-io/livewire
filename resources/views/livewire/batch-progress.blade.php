@@ -20,7 +20,7 @@
     role="progressbar"
     aria-valuemin="0"
     aria-valuemax="100"
-    :aria-valuenow="state.progress"
+    x-bind:aria-valuenow="state.progress"
     @if ($label) aria-label="{{ $label }}" @endif
     style="font: inherit;"
 >
@@ -32,7 +32,7 @@
     @endif
     <div style="height:.5rem;border-radius:9999px;background:color-mix(in srgb, currentColor 12%, transparent);overflow:hidden;">
         <div
-            :style="{ width: state.progress + '%', background: state.failed > 0 ? '#e5484d' : (state.finished ? '#30a46c' : '#3e63dd') }"
+            x-bind:style="{ width: state.progress + '%', background: state.failed > 0 ? '#e5484d' : (state.finished ? '#30a46c' : '#3e63dd') }"
             style="height:100%;width:{{ $state['progress'] }}%;background:#3e63dd;border-radius:inherit;transition:width .3s ease;"
         ></div>
     </div>

@@ -22,13 +22,13 @@
     style="display:inline-flex;align-items:center;"
     aria-live="polite"
 >
-    <template x-for="(person, i) in others.slice(0, max)" :key="person.id">
+    <template x-for="(person, i) in others.slice(0, max)" x-bind:key="person.id">
         <span
-            :title="person.name"
-            :aria-label="person.name"
-            :style="'display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:9999px;overflow:hidden;font-size:.6875rem;font-weight:600;color:#fff;box-shadow:0 0 0 2px var(--hibira-ring, #fff);' + (i ? 'margin-left:-.375rem;' : '') + 'background:' + color(person.id)"
+            x-bind:title="person.name"
+            x-bind:aria-label="person.name"
+            x-bind:style="'display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:9999px;overflow:hidden;font-size:.6875rem;font-weight:600;color:#fff;box-shadow:0 0 0 2px var(--hibira-ring, #fff);' + (i ? 'margin-left:-.375rem;' : '') + 'background:' + color(person.id)"
         >
-            <template x-if="person.avatar"><img :src="person.avatar" alt="" style="width:100%;height:100%;object-fit:cover;"></template>
+            <template x-if="person.avatar"><img x-bind:src="person.avatar" alt="" style="width:100%;height:100%;object-fit:cover;"></template>
             <template x-if="! person.avatar"><span x-text="initials(person.name)"></span></template>
         </span>
     </template>
@@ -36,7 +36,7 @@
         x-show="others.length > max"
         x-cloak
         x-text="'+' + (others.length - max)"
-        :title="others.slice(max).map((p) => p.name).join(', ')"
+        x-bind:title="others.slice(max).map((p) => p.name).join(', ')"
         style="margin-left:.375rem;font-size:.75rem;opacity:.75;"
     ></span>
 </div>
