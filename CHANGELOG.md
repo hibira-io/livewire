@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- `<livewire:hibira-chat conversation="..." />`: a Hibira Chat API room with
+  saved history, earlier messages on request, live messages, typing and
+  "Seen". Only members see it. Messages are sent through your app under the
+  user's name; history and read receipts use a short-lived token for that
+  one conversation. Texts in all 7 languages.
+- Needs `hibira-io/laravel` 0.8 (Chat API client).
+
 ## 0.1.0
 
 - `<x-hibira-whos-here />`: live avatars of the signed-in people on a page or room.

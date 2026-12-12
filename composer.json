@@ -1,8 +1,9 @@
 {
     "name": "hibira-io/livewire",
-    "description": "Realtime Livewire components on Hibira: who's here avatars, a connection light and live job batch progress without wire:poll",
+    "description": "Realtime Livewire components on Hibira: a chat room with saved history, who's here avatars, a connection light and live job batch progress without wire:poll",
     "keywords": [
         "livewire",
+        "chat",
         "laravel",
         "laravel-echo",
         "presence",
@@ -28,7 +29,7 @@
     },
     "require": {
         "php": "^8.1",
-        "hibira-io/laravel": "^0.3|^0.4|^0.5",
+        "hibira-io/laravel": "^0.8",
         "illuminate/broadcasting": "^10.0|^11.0|^12.0|^13.0",
         "illuminate/bus": "^10.0|^11.0|^12.0|^13.0",
         "illuminate/queue": "^10.0|^11.0|^12.0|^13.0",
@@ -56,7 +57,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.2.x-dev"
         }
     },
     "scripts": {

@@ -60,7 +60,7 @@ class ComponentsTest extends TestCase
     public function test_every_language_has_every_string(): void
     {
         $base = __DIR__.'/../lang';
-        foreach (['batch', 'status'] as $file) {
+        foreach (['batch', 'chat', 'status'] as $file) {
             $keys = array_keys(require "$base/en/$file.php");
             foreach (glob("$base/*/$file.php") as $path) {
                 $this->assertSame($keys, array_keys(require $path), $path);

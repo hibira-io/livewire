@@ -3,6 +3,7 @@
 namespace Hibira\Livewire;
 
 use Hibira\Livewire\Components\BatchProgress;
+use Hibira\Livewire\Components\Chat;
 use Hibira\Livewire\Components\ConnectionStatus;
 use Hibira\Livewire\Components\WhosHere;
 use Hibira\Livewire\Listeners\BroadcastBatchProgress;
@@ -29,6 +30,7 @@ class HibiraLivewireServiceProvider extends ServiceProvider
         Blade::component('hibira-whos-here', WhosHere::class);
         Blade::component('hibira-connection-status', ConnectionStatus::class);
         Livewire::component('hibira-batch-progress', BatchProgress::class);
+        Livewire::component('hibira-chat', Chat::class);
 
         Broadcast::channel('hibira-livewire.room.{room}', fn ($user, string $room) => HibiraLivewire::joinRoom($user, $room));
         Broadcast::channel('hibira-livewire.batch.{batch}.{signature}', fn ($user, string $batch, string $signature) => hash_equals(HibiraLivewire::batchSignature($batch), $signature));

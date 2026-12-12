@@ -2,11 +2,12 @@
 
 [![ci](https://github.com/hibira-io/livewire/actions/workflows/ci.yml/badge.svg)](https://github.com/hibira-io/livewire/actions/workflows/ci.yml)
 
-Three drop-in pieces for Livewire 3 and 4 apps on [Hibira](https://hibira.io):
+Drop-in pieces for Livewire 3 and 4 apps on [Hibira](https://hibira.io):
 
 - **`<x-hibira-whos-here />`**: avatars of the signed-in people on the same page, live.
 - **`<livewire:hibira-batch-progress :batch="$id" />`**: a job batch's progress bar that moves as the queue works, with no `wire:poll`.
 - **`<x-hibira-connection-status />`**: a dot that shows whether the realtime connection is up.
+- **`<livewire:hibira-chat conversation="..." />`**: a chat room with saved history, live messages, typing and read receipts, on the [Hibira Chat API](https://hibira.io/chat-api).
 
 ![Who's here, connection light and a batch progress bar](art/progress-en-desktop-light.png)
 
@@ -84,6 +85,44 @@ so only pages that rendered the bar can listen to it. Jobs need the usual
 (`ShouldBeEncrypted`) work too. `HIBIRA_LIVEWIRE_BATCHES=false` turns the
 listener off.
 
+## Chat
+
+```blade
+<livewire:hibira-chat conversation="class-6a" />
+<livewire:hibira-chat :conversation="'order-'.$order->id" title="Order help" height="32rem" :limit="30" />
+```
+
+![A Hibira chat room in Livewire](art/chat-en-desktop-light.png)
+
+The room is a [Hibira Chat API](https://hibira.io/chat-api) conversation, so
+messages are saved and every member's other devices and apps (the iOS,
+Android, Flutter and React Native UI kits) see the same history. Create the conversation and its members from your own
+code, for example when a class or an order is made:
+
+```php
+use Hibira\Laravel\Facades\Hibira;
+
+Hibira::chat()->syncMembers('class-6a', $class->students->pluck('parent_id'), ['name' => 'Grade 6 A']);
+```
+
+Only members see the room; anyone else gets a short note instead.
+What the component does:
+
+- Shows the last 50 messages (`:limit`) and loads earlier ones on request.
+- New messages, typing and "Seen" arrive live: the component signs the
+  page's connection in as the user (`pusher.signin()`), so Chat needs no
+  channel authorization per room. It catches up after a reconnect.
+- A message is sent through your app (a Livewire call), under the user's
+  `name` from `HibiraLivewire::memberUsing()` and the ID from
+  `hibiraChatId()` (the `HasHibiraChat` trait) or the auth identifier.
+- Reading history and marking messages read go straight from the browser to
+  Hibira, with a one-hour token that reaches only this conversation and
+  renews itself.
+
+It needs pusher-js 7.1 or later on `window.Echo` (Echo's `pusher` or
+`reverb` broadcaster). Set `--hibira-chat-accent` to change the bubble
+colour.
+
 ## Connection light
 
 ```blade
@@ -123,10 +162,11 @@ composer test
 
 ## 中文摘要
 
-给 Livewire 3/4 用的三个即时组件，跑在 [Hibira](https://hibira.io) 上：
+给 Livewire 3/4 用的即时组件，跑在 [Hibira](https://hibira.io) 上：
 
 - `<x-hibira-whos-here />`：显示同一页面上其他已登录用户的头像，会即时更新；`room` 可以让不同页面共用一个房间。
 - `<livewire:hibira-batch-progress :batch="$id" />`：job batch 的进度条，不用 `wire:poll`。只有百分比整数、失败数或完成状态变化时才发消息，一万个 job 大约只发 100 条；完成后会发出 `hibira-batch-finished` 事件。
 - `<x-hibira-connection-status />`：显示即时连接状态的小圆点。
+- `<livewire:hibira-chat conversation="..." />`：基于 Hibira Chat API 的聊天室，消息会保存，有即时消息、正在输入和已读；只有对话成员能看到。用 `Hibira::chat()->syncMembers()` 建立对话和成员，消息经由你的应用发送，发送者名称由应用决定。需要 hibira-io/laravel 0.8 和 pusher-js 7.1 以上。
 
 先装 `hibira-io/laravel`，运行 `php artisan hibira:install` 设置 Echo，batch 进度条需要 queue worker。文字支持 7 种语言。
