@@ -112,9 +112,10 @@ What the component does:
 - New messages, typing and "Seen" arrive live: the component signs the
   page's connection in as the user (`pusher.signin()`), so Chat needs no
   channel authorization per room. It catches up after a reconnect.
-- A message is sent through your app (a Livewire call), under the user's
-  `name` from `HibiraLivewire::memberUsing()` and the ID from
-  `hibiraChatId()` (the `HasHibiraChat` trait) or the auth identifier.
+- A message is sent through your app (a Livewire call), as the user. The
+  ID is `hibiraChatId()` from the `HasHibiraChat` trait, or the auth
+  identifier. The name is the one `HibiraLivewire::memberUsing()` gives,
+  else `hibiraChatName()`, else `name`.
 - Reading history and marking messages read go straight from the browser to
   Hibira, with a one-hour token that reaches only this conversation and
   renews itself.

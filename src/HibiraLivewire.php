@@ -71,9 +71,17 @@ class HibiraLivewire
         return (string) (method_exists($user, 'hibiraChatId') ? $user->hibiraChatId() : $user->getAuthIdentifier());
     }
 
-    /** The name a chat message is sent under: the same name who's-here shows. */
+    /**
+     * The name a chat message is sent under: memberUsing()'s name when set,
+     * else hibiraChatName() from the HasHibiraChat trait, else the name
+     * who's-here shows.
+     */
     public static function chatUserName(Authenticatable $user): string
     {
+        if (static::$memberUsing === null && method_exists($user, 'hibiraChatName') && ($name = $user->hibiraChatName()) !== null && $name !== '') {
+            return (string) $name;
+        }
+
         return (string) static::member($user)['name'];
     }
 

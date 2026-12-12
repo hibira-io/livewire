@@ -121,6 +121,20 @@ class ChatTest extends TestCase
             });
     }
 
+    public function test_the_chat_name_comes_from_the_trait_unless_member_using_is_set(): void
+    {
+        $user = new class(['id' => 5, 'name' => 'priya']) extends User {
+            public function hibiraChatName(): ?string
+            {
+                return 'Priya Raman';
+            }
+        };
+
+        $this->assertSame('Priya Raman', HibiraLivewire::chatUserName($user));
+        HibiraLivewire::memberUsing(fn ($u) => ['name' => 'Ms Priya']);
+        $this->assertSame('Ms Priya', HibiraLivewire::chatUserName($user));
+    }
+
     public function test_a_hibira_error_shows_a_retry_note(): void
     {
         $user = User::create(['name' => 'Priya', 'email' => 'priya@example.com']);
