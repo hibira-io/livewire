@@ -145,6 +145,25 @@
         time(m) { try { return new Date(m.created_at).toLocaleTimeString(document.documentElement.lang || undefined, { hour: 'numeric', minute: '2-digit' }) } catch (e) { return '' } },
         newDay(i) { if (i === 0) return true; const a = new Date(this.messages[i - 1].created_at), b = new Date(this.messages[i].created_at); return a.toDateString() !== b.toDateString() },
         day(m) { try { return new Date(m.created_at).toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric', weekday: 'short' }) } catch (e) { return '' } },
+        esc(s) { const d = document.createElement('div'); d.textContent = String(s ?? ''); return d.innerHTML.replace(/&quot;/g, '&' + '#34;') },
+        // Built as HTML rather than with an x-for template, so the room also
+        // works inside pages that a Vue app compiles (Vue unwraps templates).
+        get html() {
+            const t = { deleted: @js(__('hibira-livewire::chat.deleted')), edited: @js(__('hibira-livewire::chat.edited')), seen: @js(__('hibira-livewire::chat.seen')) };
+            const mine = this.lastMine();
+            return this.messages.map((m, i) => {
+                let out = this.newDay(i) ? '<div style=&quot;align-self:center;margin:.5rem 0 .25rem;font-size:.6875rem;opacity:.6;&quot;>' + this.esc(this.day(m)) + '</div>' : '';
+                if (m.kind === 'system') return out + '<div style=&quot;align-self:center;max-width:85%;text-align:center;font-size:.75rem;opacity:.65;padding:.125rem 0;&quot;>' + this.esc(m.text) + '</div>';
+                const own = m.sender === this.me;
+                const first = i === 0 || this.messages[i - 1].sender !== m.sender || this.newDay(i);
+                const avatar = own ? '' : '<span title=&quot;' + this.esc(m.name) + '&quot; style=&quot;flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:9999px;font-size:.6875rem;font-weight:600;line-height:1;color:#fff;background:' + this.color(m.sender) + '&quot;>' + this.esc(this.initials(m.name)) + '</span>';
+                const name = ! own && first ? '<span style=&quot;font-size:.6875rem;opacity:.7;margin:0 .5rem .125rem;&quot;>' + this.esc(m.name) + '</span>' : '';
+                const body = m.deleted_at ? '<em style=&quot;opacity:.7;&quot;>' + this.esc(t.deleted) + '</em>' : this.esc(m.text);
+                const bubble = '<div style=&quot;padding:.4375rem .75rem;border-radius:1rem;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.875rem;line-height:1.4;' + (own ? 'background:var(--hibira-chat-accent, #3e63dd);color:#fff;border-bottom-right-radius:.25rem;' : 'background:color-mix(in srgb, currentColor 8%, transparent);border-bottom-left-radius:.25rem;') + '&quot;>' + body + '</div>';
+                const meta = '<span style=&quot;font-size:.625rem;opacity:.55;margin:.125rem .5rem 0;font-variant-numeric:tabular-nums;&quot;>' + this.esc(this.time(m)) + (m.edited_at && ! m.deleted_at ? ' · ' + this.esc(t.edited) : '') + (own && m.seq === mine && this.seen(m) ? ' · ' + this.esc(t.seen) : '') + '</span>';
+                return out + '<div style=&quot;display:flex;gap:.5rem;align-items:flex-end;' + (own ? 'flex-direction:row-reverse;' : '') + '&quot;>' + avatar + '<div style=&quot;max-width:75%;display:flex;flex-direction:column;align-items:' + (own ? 'flex-end' : 'flex-start') + ';&quot;>' + name + bubble + meta + '</div></div>';
+            }).join('');
+        },
         initials(name) { return String(name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() },
         color(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) % 360; return 'hsl(' + (h * 137) % 360 + ' 55% 45%)' },
     }"
@@ -159,28 +178,7 @@
     <div x-ref="list" x-on:scroll.debounce.150ms="if (nearBottom()) markRead()" role="log" aria-live="polite" style="flex:1;overflow-y:auto;padding:.75rem .875rem;display:flex;flex-direction:column;gap:.375rem;">
         <button type="button" x-show="hasEarlier" x-cloak x-on:click="earlier()" style="align-self:center;margin-bottom:.5rem;padding:.25rem .75rem;border:1px solid color-mix(in srgb, currentColor 20%, transparent);border-radius:9999px;background:transparent;color:inherit;font:inherit;font-size:.75rem;cursor:pointer;">{{ __('hibira-livewire::chat.earlier') }}</button>
         <p x-show="! messages.length" x-cloak style="margin:auto;font-size:.875rem;opacity:.6;">{{ __('hibira-livewire::chat.empty') }}</p>
-        <template x-for="(m, i) in messages" :key="m.seq">
-            <div style="display:flex;flex-direction:column;">
-                <div x-show="newDay(i)" x-text="day(m)" style="align-self:center;margin:.5rem 0 .25rem;font-size:.6875rem;opacity:.6;"></div>
-                <template x-if="m.kind === 'system'">
-                    <div x-text="m.text" style="align-self:center;max-width:85%;text-align:center;font-size:.75rem;opacity:.65;padding:.125rem 0;"></div>
-                </template>
-                <template x-if="m.kind !== 'system'">
-                    <div :style="'display:flex;gap:.5rem;align-items:flex-end;' + (m.sender === me ? 'flex-direction:row-reverse;' : '')">
-                        <template x-if="m.sender !== me">
-                            <span :title="m.name" :style="'flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.75rem;height:1.75rem;border-radius:9999px;font-size:.6875rem;font-weight:600;line-height:1;color:#fff;background:' + color(m.sender)" x-text="initials(m.name)"></span>
-                        </template>
-                        <div :style="'max-width:75%;display:flex;flex-direction:column;' + (m.sender === me ? 'align-items:flex-end;' : 'align-items:flex-start;')">
-                            <span x-show="m.sender !== me && (i === 0 || messages[i - 1].sender !== m.sender || newDay(i))" x-text="m.name" style="font-size:.6875rem;opacity:.7;margin:0 .5rem .125rem;"></span>
-                            <div :style="'padding:.4375rem .75rem;border-radius:1rem;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.875rem;line-height:1.4;' + (m.sender === me ? 'background:var(--hibira-chat-accent, #3e63dd);color:#fff;border-bottom-right-radius:.25rem;' : 'background:color-mix(in srgb, currentColor 8%, transparent);border-bottom-left-radius:.25rem;')"><span x-show="! m.deleted_at" x-text="m.text"></span><em x-show="m.deleted_at" style="opacity:.7;">{{ __('hibira-livewire::chat.deleted') }}</em></div>
-                            <span style="font-size:.625rem;opacity:.55;margin:.125rem .5rem 0;font-variant-numeric:tabular-nums;">
-                                <span x-text="time(m)"></span><span x-show="m.edited_at && ! m.deleted_at"> · {{ __('hibira-livewire::chat.edited') }}</span><span x-show="m.sender === me && m.seq === lastMine() && seen(m)"> · {{ __('hibira-livewire::chat.seen') }}</span>
-                            </span>
-                        </div>
-                    </div>
-                </template>
-            </div>
-        </template>
+        <div x-html="html" style="display:flex;flex-direction:column;gap:.375rem;"></div>
     </div>
 
     <div x-show="typingText" x-cloak x-text="typingText" style="padding:0 .875rem .25rem;font-size:.75rem;opacity:.65;"></div>
@@ -200,10 +198,10 @@
         ></textarea>
         <button
             type="submit"
-            :disabled="sending || ! draft.trim()"
+            x-bind:disabled="sending || ! draft.trim()"
             title="{{ __('hibira-livewire::chat.send') }}"
             aria-label="{{ __('hibira-livewire::chat.send') }}"
-            :style="'flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border:0;border-radius:9999px;background:var(--hibira-chat-accent, #3e63dd);color:#fff;cursor:pointer;' + (sending || ! draft.trim() ? 'opacity:.45;cursor:default;' : '')"
+            x-bind:style="'flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border:0;border-radius:9999px;background:var(--hibira-chat-accent, #3e63dd);color:#fff;cursor:pointer;' + (sending || ! draft.trim() ? 'opacity:.45;cursor:default;' : '')"
         >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
         </button>
