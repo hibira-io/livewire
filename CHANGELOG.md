@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- `<livewire:hibira-chat>` also runs on the customer-managed driver
+  (`HIBIRA_CHAT_DRIVER=local`, `hibira-io/laravel` 0.9): history, sending,
+  read receipts and typing use your own database and `/api/chat` routes;
+  Hibira carries only `{seq, rev}` hints on `private-chat.{id}`. Sends carry
+  a `client_id`, so a retried send is stored once.
+- Accepts `hibira-io/laravel` 0.8 or 0.9.
+
 ## 0.2.0
 
 - `<livewire:hibira-chat conversation="..." />`: a Hibira Chat API room with
